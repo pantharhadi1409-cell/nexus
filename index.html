@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nexus Pro - Cloud Sync</title>
+    <!-- Fonts and Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <style>
+        /* --- CORE VARIABLES & THEME --- */
+        :root {
+            /* Palette */
+            --bg-body: #0f172a;
+            --bg-gradient: radial-gradient(circle at top right, #1e1b4b, #0f172a);
+            --bg-sidebar: rgba(30, 41, 59, 0.6);
+            --bg-glass: rgba(30, 41, 59, 0.7);
+            --bg-glass-heavy: rgba(15, 23, 42, 0.85);
+            
+            --bg-card: rgba(51, 65, 85, 0.4);
+            --bg-card-hover: rgba(51, 65, 85, 0.7);
+            
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.5);
+            --primary-hover: #4f46e5;
+            
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            
+            --border: rgba(148, 163, 184, 0.1);
+            --border-hover: rgba(255, 255, 255, 0.2);
+            
+            --success: #10b981;
+            --danger: #ef4444;
+            --cloud-active: #0ea5e9;
+
+            /* Dimensions */
+            --sidebar-width: 260px;
+            --header-height: 70px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            
+            /* Animation */
+            --ease-elastic: cubic-bezier(0.34, 1.56, 0.64, 1);
+            --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            background: var(--bg-body);
+            background-image: var(--bg-gradient);
+            background-attachment: fixed;
+            color: var(--text-main); 
+            height: 100vh; 
+            overflow: hidden; 
+            display: flex;
+            font-size: 15px;
+        }
+
+        /* --- UTILITIES --- */
+        .btn {
+            padding: 10px 18px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s var(--ease-smooth);
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            white-space: nowrap;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::after {
+            content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,0.1), transparent);
+            opacity: 0; transition: opacity 0.2s;
+        }
+        .btn:hover::after { opacity: 1; }
+
+        .btn-sm { padding: 7px 14px; font-size: 0.8rem; border-radius: 6px; }
+        
+        .btn-primary { 
+            background: linear-gradient(135deg, var(--primary), #4338ca); 
+            color: white; 
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+        .btn-primary:hover { 
+            transform: translateY(-1px); 
+            box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4);
+        }
+        .btn-primary:active { transform: translateY(0); }
+
+        .btn-outline { 
+            background: transparent; 
+            border: 1px solid var(--border); 
+            color: var(--text-muted); 
+        }
+        .btn-outline:hover { 
+            border-color: var(--text-main); 
+            color: var(--text-main); 
+            background: rgba(255,255,255,0.05);
+        }
+        
+        .btn-danger { 
+            background: rgba(239, 68, 68, 0.1); 
+            border: 1px solid rgba(239, 68, 68, 0.2); 
+            color: var(--danger); 
+        }
+        .btn-danger:hover { background: var(--danger); color: white; border-color: var(--danger); }
+
+        .btn-icon { 
+            background: transparent; border: none; color: var(--text-muted); 
+            font-size: 1.25rem; padding: 6px; border-radius: 50%; transition: 0.2s;
+        }
+        .btn-icon:hover { background: rgba(255,255,255,0.1); color: var(--primary); }
+
+        input, textarea {
+            background: rgba(15, 23, 42, 0.6); 
+            border: 1px solid var(--border); 
+            color: white; padding: 12px; border-radius: 8px; outline: none; width: 100%;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        input:focus, textarea:focus { 
+            border-color: var(--primary); 
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); 
+        }
+
+        /* --- LOGIN SCREEN --- */
+        #login-screen {
+            position: fixed; inset: 0; z-index: 9999;
+            background: var(--bg-body);
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(14, 165, 233, 0.15) 0%, transparent 40%);
+            display: flex; justify-content: center; align-items: center;
+            transition: opacity 0.5s;
+        }
+        .login-card {
+            background: var(--bg-glass); backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--border); padding: 48px; border-radius: 24px;
+            width: 90%; max-width: 420px; text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            animation: floatUp 0.6s var(--ease-elastic);
+        }
+        @keyframes floatUp {
+            from { opacity: 0; transform: translateY(20px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* --- LAYOUT --- */
+        #app-container { display: flex; width: 100%; height: 100%; opacity: 0; transition: opacity 0.5s; }
+        
+        /* Sidebar */
+        aside {
+            width: var(--sidebar-width); 
+            background: var(--bg-sidebar);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-right: 1px solid var(--border); 
+            display: flex; flex-direction: column; z-index: 100;
+        }
+        
+        .brand { 
+            height: var(--header-height); 
+            display: flex; align-items: center; padding: 0 24px; 
+            font-weight: 700; font-size: 1.1rem;
+            background: linear-gradient(to right, #fff, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+            border-bottom: 1px solid var(--border); 
+        }
+        
+        .nav-menu { flex: 1; padding: 20px 12px; overflow-y: auto; }
+        
+        .nav-item {
+            display: flex; align-items: center; padding: 12px 16px;
+            color: var(--text-muted); border-radius: 10px; cursor: pointer; 
+            margin-bottom: 4px; font-weight: 500; transition: all 0.2s;
+        }
+        .nav-item i { font-size: 1.2rem; margin-right: 12px; }
+        .nav-item:hover { background: rgba(255,255,255,0.05); color: white; transform: translateX(4px); }
+        .nav-item.active { 
+            background: linear-gradient(90deg, rgba(99,102,241,0.15), transparent);
+            color: var(--primary); 
+            border-left: 3px solid var(--primary);
+        }
+        
+        .project-list-sidebar {
+            border-top: 1px solid var(--border); padding: 20px 16px;
+            background: rgba(0,0,0,0.15);
+        }
+        .project-link { 
+            display: flex; align-items: center;
+            width: 100%; text-align: left; padding: 10px 12px; 
+            color: var(--text-muted); font-size: 0.85rem; 
+            border-radius: 8px; margin-bottom: 6px; cursor: pointer; 
+            transition: 0.2s; border: 1px solid transparent;
+        }
+        .project-link i { margin-right: 8px; font-size: 1rem; opacity: 0.5; }
+        .project-link:hover { background: rgba(255,255,255,0.05); color: white; }
+        .project-link.active { 
+            background: rgba(99, 102, 241, 0.1); 
+            color: var(--primary); 
+            border-color: rgba(99, 102, 241, 0.2);
+            font-weight: 600;
+        }
+
+        /* Main */
+        main { flex: 1; display: flex; flex-direction: column; position: relative; background: transparent; }
+        
+        header {
+            height: var(--header-height); 
+            background: var(--bg-glass-heavy); 
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between; 
+            padding: 0 24px; position: sticky; top: 0; z-index: 90;
+        }
+
+        /* --- VIEWS --- */
+        .view-section {
+            position: absolute; top: var(--header-height); left: 0; right: 0; bottom: 0;
+            display: none; padding: 24px; overflow-y: auto; overflow-x: hidden;
+        }
+        .view-section.active { display: block; animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 1. Dashboard (Home) */
+        .dashboard-header {
+            display: flex; justify-content:space-between; align-items:center; margin-bottom: 30px;
+        }
+        .dashboard-header h2 { font-size: 1.5rem; font-weight: 700; }
+        
+        .dashboard-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 24px;
+        }
+        .dash-card {
+            background: var(--bg-card); 
+            border: 1px solid var(--border);
+            padding: 24px; border-radius: var(--radius-lg); 
+            transition: all 0.3s var(--ease-smooth); cursor: pointer;
+            position: relative; overflow: hidden;
+        }
+        .dash-card::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%;
+            background: var(--primary); opacity: 0; transition: opacity 0.3s;
+        }
+        .dash-card:hover { 
+            transform: translateY(-5px); 
+            background: var(--bg-card-hover);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            border-color: var(--primary);
+        }
+        .dash-card:hover::before { opacity: 1; }
+        
+        .dash-title { font-weight: 600; margin-bottom: 4px; font-size: 1.1rem; }
+        .dash-date { font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+        .dash-stats { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--text-muted); }
+        .dash-actions { margin-top: 15px; display: flex; gap: 10px; justify-content: flex-end; opacity: 0; transform: translateY(10px); transition: 0.3s; }
+        .dash-card:hover .dash-actions { opacity: 1; transform: translateY(0); }
+
+        /* 2. Sheet (Pro Excel Look) */
+        .sheet-wrapper {
+            width: 100%; height: calc(100vh - 120px);
+            background: #0b1120; 
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+            position: relative;
+        }
+        .sheet-container { 
+            width: 100%; height: 100%; overflow: auto; 
+            /* Custom Scrollbar for sheet */
+            scrollbar-width: thin; scrollbar-color: #475569 transparent;
+        }
+        .sheet-container::-webkit-scrollbar { width: 10px; height: 10px; }
+        .sheet-container::-webkit-scrollbar-thumb { background: #334155; border-radius: 5px; border: 2px solid #0b1120; }
+
+        .excel-table { border-collapse: separate; border-spacing: 0; width: max-content; }
+        
+        .th-corner { 
+            background: #1e293b; z-index: 30; position: sticky; top: 0; left: 0; 
+            width: 40px; height: 32px; border-right: 1px solid #334155; border-bottom: 1px solid #334155; 
+        }
+        .th-col { 
+            background: #1e293b; color: #94a3b8; padding: 8px 12px; font-size: 0.8rem; 
+            font-weight: 600; border-right: 1px solid #334155; border-bottom: 1px solid #334155; 
+            position: sticky; top: 0; z-index: 20; min-width: 120px; text-align: center; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .th-row { 
+            background: #1e293b; color: #94a3b8; padding: 0; font-size: 0.75rem; 
+            font-weight: 600; border-right: 1px solid #334155; border-bottom: 1px solid #334155; 
+            position: sticky; top: 0; left: 0; z-index: 20; min-width: 40px; 
+            display: flex; align-items: center; justify-content: center; height: 32px;
+        }
+        .cell { 
+            background: rgba(15, 23, 42, 0.5); color: #e2e8f0; 
+            min-width: 120px; height: 32px; border-right: 1px solid #334155; 
+            border-bottom: 1px solid #334155; padding: 4px 10px; 
+            outline: none; font-size: 0.9rem; 
+            transition: background 0.2s;
+        }
+        .cell:hover { background: rgba(255,255,255,0.03); }
+        .cell:focus { 
+            background: #0f172a; 
+            border: 2px solid var(--primary); 
+            position: relative; z-index: 5; 
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1); 
+        }
+
+        /* 3. Notes */
+        .notes-wrapper {
+            display: flex; justify-content: center; height: calc(100vh - 120px);
+        }
+        .paper { 
+            background: #f8fafc; color: #1e293b; 
+            width: 100%; max-width: 800px; 
+            padding: 60px; 
+            border-radius: 4px; 
+            line-height: 1.8; 
+            outline: none; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            min-height: 100%;
+        }
+        .paper h1 { margin-bottom: 1rem; color: #0f172a; }
+        .paper p { margin-bottom: 1rem; }
+
+        /* 4. Important */
+        .important-input-area {
+            background: var(--bg-card); 
+            padding: 24px; border-radius: var(--radius-lg); 
+            margin-bottom: 30px; border: 1px solid var(--border);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .file-card { 
+            background: var(--bg-card); border: 1px solid var(--border); 
+            padding: 20px; border-radius: var(--radius-md); 
+            transition: 0.2s; position: relative;
+        }
+        .file-card:hover { border-color: var(--primary); background: var(--bg-card-hover); }
+        .file-card p { font-size: 0.85rem; color: var(--text-muted); margin: 12px 0; max-height: 80px; overflow: hidden; line-height: 1.5; }
+
+        /* 5. Calculator */
+        .calc-wrapper { display: flex; justify-content: center; align-items: center; height: calc(100vh - 150px); }
+        .calc-container {
+            background: rgba(15, 23, 42, 0.6); 
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border); border-radius: 24px;
+            padding: 24px; width: 100%; max-width: 340px; 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+        }
+        .calc-screen { 
+            background: #000; color: #10b981; 
+            font-family: 'Courier New', monospace; text-align: right; 
+            padding: 24px; font-size: 2.2rem; border-radius: 12px; 
+            margin-bottom: 24px; min-height: 80px; 
+            display: flex; align-items: flex-end; justify-content: flex-end; 
+            overflow-x: auto; 
+            box-shadow: inset 0 2px 10px rgba(255,255,255,0.05);
+            border: 1px solid #333;
+        }
+        .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .calc-btn { 
+            background: #1e293b; color: white; border: none; 
+            padding: 18px; font-size: 1.3rem; border-radius: 12px; 
+            cursor: pointer; transition: all 0.1s; 
+            font-weight: 500;
+        }
+        .calc-btn:hover { background: #334155; }
+        .calc-btn:active { transform: scale(0.92); }
+        .calc-btn.op { color: var(--primary); background: rgba(99, 102, 241, 0.1); }
+        .calc-btn.op:hover { background: rgba(99, 102, 241, 0.2); }
+        .calc-btn.eq { background: var(--primary); grid-column: span 2; color: white; box-shadow: 0 4px 12px rgba(99,102,241,0.3); }
+        .calc-btn.eq:hover { background: var(--primary-hover); }
+
+        /* --- MODALS & TOASTS --- */
+        .modal-overlay {
+            position: fixed; inset: 0; 
+            background: rgba(0,0,0,0.7); backdrop-filter: blur(5px);
+            display: none; align-items: center; justify-content: center; z-index: 10000;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .modal-overlay.open { display: flex; opacity: 1; }
+        .modal-box {
+            background: #1e293b; border: 1px solid var(--border); border-radius: 16px;
+            width: 90%; max-width: 480px; padding: 32px; 
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            max-height: 85vh; overflow-y: auto;
+            transform: scale(0.95); transition: transform 0.3s;
+        }
+        .modal-overlay.open .modal-box { transform: scale(1); }
+
+        .modal-header { 
+            font-size: 1.25rem; font-weight: 600; margin-bottom: 24px; 
+            display:flex; justify-content:space-between; align-items:center; 
+            color: white; 
+        }
+        .modal-options { display: flex; flex-direction: column; gap: 12px; }
+        textarea.code-box {
+            font-family: 'Fira Code', monospace; font-size: 0.8rem; color: #cbd5e1; 
+            background: #0f172a; border: 1px solid var(--border);
+            height: 160px; resize: none; white-space: pre; border-radius: 8px;
+        }
+        
+        .cloud-status {
+            font-size: 0.8rem; padding: 6px 12px; border-radius: 20px; 
+            background: rgba(14, 165, 233, 0.1); 
+            display: inline-flex; align-items: center; gap: 6px; font-weight: 500;
+            transition: 0.3s;
+        }
+        .cloud-status.connected { color: var(--cloud-active); border: 1px solid rgba(14, 165, 233, 0.3); background: rgba(14, 165, 233, 0.15); }
+        .cloud-status i { animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+        /* Toast */
+        #toast { 
+            position: fixed; bottom: 30px; right: 30px; 
+            background: #1e293b; border: 1px solid var(--border); 
+            color: white; padding: 16px 24px; border-radius: 12px; 
+            transform: translateY(100px); transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 10001; 
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            display: flex; align-items: center; gap: 12px; font-weight: 500;
+        }
+        #toast.show { transform: translateY(0); }
+        #toast.success { border-left: 4px solid var(--success); }
+        #toast.error { border-left: 4px solid var(--danger); }
+        #toast.cloud { border-left: 4px solid var(--cloud-active); }
+        #toast i { font-size: 1.2rem; }
+
+        /* Responsive */
+        .mobile-toggle { display: none; font-size: 1.5rem; cursor: pointer; margin-right: 16px; color: var(--text-main); }
+        @media (max-width: 768px) {
+            :root { --sidebar-width: 280px; }
+            aside { 
+                position: fixed; height: 100%; width: 85%; max-width: 320px;
+                transform: translateX(-100%); transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); 
+                box-shadow: 20px 0 50px rgba(0,0,0,0.5); 
+            }
+            aside.open { transform: translateX(0); }
+            .mobile-toggle { display: block; }
+            .cell { min-width: 140px; font-size: 1rem; height: 40px; padding: 8px 12px;}
+            .th-col, .th-row { height: 40px; }
+            .login-card { padding: 32px 24px; }
+            .paper { padding: 30px 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- LOGIN -->
+    <div id="login-screen">
+        <div class="login-card">
+            <div style="font-size:3.5rem; margin-bottom:10px; background: linear-gradient(135deg, #6366f1, #0ea5e9); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+                <i class='bx bxs-cloud'></i>
+            </div>
+            <h2 style="margin-bottom: 5px;">NEXUS PRO</h2>
+            <p style="color:var(--text-muted); margin-bottom:32px;">Sync your workspace instantly</p>
+            <input type="text" id="username" placeholder="Enter Username" style="margin-bottom:20px; border-radius: 12px;">
+            <button class="btn btn-primary" style="width:100%; justify-content:center; border-radius: 12px; padding: 12px;" onclick="app.login()">Enter Workspace</button>
+            <p style="font-size:0.75rem; color:var(--text-muted); margin-top:20px; opacity: 0.7;">Data stored locally & optionally on Firebase.</p>
+        </div>
+    </div>
+
+    <!-- MODALS -->
+    <!-- Export Modal -->
+    <div id="export-modal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span><i class='bx bx-export'></i> Export Data</span>
+                <i class='bx bx-x btn-icon' onclick="app.toggleModal('export-modal')"></i>
+            </div>
+            <div class="modal-options">
+                <button class="btn btn-outline" style="justify-content: flex-start;" onclick="app.exportJSON()"><i class='bx bx-file-json'></i> Full Backup (.json)</button>
+                <button class="btn btn-outline" style="justify-content: flex-start;" onclick="app.exportCSV()"><i class='bx bx-table'></i> Spreadsheet Data (.csv)</button>
+                <button class="btn btn-outline" style="justify-content: flex-start;" onclick="app.exportNotes()"><i class='bx bx-note'></i> Raw Notes (.txt)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cloud Settings Modal -->
+    <div id="cloud-modal" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span><i class='bx bx-cloud'></i> Cloud Configuration</span>
+                <i class='bx bx-x btn-icon' onclick="app.toggleModal('cloud-modal')"></i>
+            </div>
+            <div style="margin-bottom:20px;">
+                <p style="font-size:0.9rem; color:var(--text-muted); line-height: 1.6; margin-bottom:20px;">
+                    To sync across devices, paste your Firebase Web App Config object below.
+                </p>
+                <textarea id="firebase-config-input" class="code-box" placeholder='{ apiKey: "...", authDomain: "...", ... }' spellcheck="false"></textarea>
+            </div>
+            <div style="display:grid; gap:10px;">
+                <button class="btn btn-primary" style="width:100%" onclick="app.saveCloudConfig()">Connect Database</button>
+                <button class="btn btn-danger btn-sm" style="width:100%" onclick="app.clearCloudConfig()">Disconnect Cloud</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- APP -->
+    <div id="app-container">
+        <!-- Sidebar -->
+        <aside id="sidebar">
+            <div class="brand"><i class='bx bxs-cube-alt'></i>&nbsp; NEXUS PRO</div>
+            <div class="nav-menu">
+                <div class="nav-item active" onclick="app.nav('dashboard', this)"><i class='bx bx-grid-alt'></i> Dashboard</div>
+                <div class="nav-item" onclick="app.nav('sheet', this)"><i class='bx bx-table'></i> Spreadsheet</div>
+                <div class="nav-item" onclick="app.nav('notes', this)"><i class='bx bx-edit-alt'></i> Notes</div>
+                <div class="nav-item" onclick="app.nav('important', this)"><i class='bx bx-bookmark-alt'></i> Important</div>
+                <div class="nav-item" onclick="app.nav('calc', this)"><i class='bx bx-calculator'></i> Calculator</div>
+            </div>
+
+            <div class="project-list-sidebar">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                    <span style="font-size:0.7rem; text-transform:uppercase; color:var(--text-muted); font-weight:700; letter-spacing: 1px;">Recent</span>
+                    <button class="btn-icon" onclick="app.createProject()" title="New Project"><i class='bx bx-plus'></i></button>
+                </div>
+                <div id="sidebar-projects"></div>
+                
+                <button class="btn btn-outline btn-sm" style="width:100%; margin-top:15px;" onclick="document.getElementById('import-file').click()">
+                    <i class='bx bx-upload'></i> Import JSON
+                </button>
+                <input type="file" id="import-file" style="display:none" accept=".json" onchange="app.importProject(this)">
+            </div>
+            
+            <div style="padding:20px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:10px; background: rgba(0,0,0,0.2);">
+                <button class="btn btn-outline btn-sm" style="width:100%" onclick="app.toggleModal('cloud-modal')">
+                    <i class='bx bx-cloud'></i> Cloud Settings
+                </button>
+                <button class="btn btn-outline btn-sm" style="width:100%" onclick="app.logout()"><i class='bx bx-log-out'></i> Logout</button>
+            </div>
+        </aside>
+
+        <!-- Main -->
+        <main>
+            <header>
+                <div style="display:flex; align-items:center;">
+                    <i class='bx bx-menu mobile-toggle' onclick="document.getElementById('sidebar').classList.toggle('open')"></i>
+                    <div style="font-weight:700; font-size:1.2rem; letter-spacing: -0.5px;" id="page-title">Dashboard</div>
+                </div>
+                <div style="display:flex; gap:12px; align-items:center;">
+                    <div id="cloud-indicator" class="cloud-status" style="display:none;"><i class='bx bx-cloud-check'></i> Cloud Sync</div>
+                    <button class="btn btn-outline btn-sm" onclick="app.toggleModal('export-modal')"><i class='bx bx-download'></i> Export</button>
+                    <button class="btn btn-primary btn-sm" onclick="app.saveProject()"><i class='bx bx-save'></i> Save</button>
+                </div>
+            </header>
+
+            <!-- 1. DASHBOARD -->
+            <div id="dashboard" class="view-section active">
+                <div class="dashboard-header">
+                    <h2>My Projects</h2>
+                    <button class="btn btn-primary" onclick="app.createProject()"><i class='bx bx-plus'></i> New Project</button>
+                </div>
+                <div class="dashboard-grid" id="project-grid"></div>
+            </div>
+
+            <!-- 2. SHEET -->
+            <div id="sheet" class="view-section">
+                <div class="sheet-wrapper">
+                    <div class="sheet-container">
+                        <table class="excel-table" id="main-sheet"></table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. NOTES -->
+            <div id="notes" class="view-section">
+                <div class="notes-wrapper">
+                    <div id="editor" class="paper" contenteditable="true" oninput="app.updateData('notes')">
+                        <h1>Untitled Project</h1>
+                        <p>Start writing your ideas here...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. IMPORTANT -->
+            <div id="important" class="view-section">
+                <div class="important-input-area">
+                    <h4 style="margin-bottom: 15px;">Add Quick Info</h4>
+                    <div style="display:grid; gap:12px;">
+                        <input type="text" id="imp-title" placeholder="Title" style="border-radius: 6px;">
+                        <textarea id="imp-content" rows="2" placeholder="Details..." style="border-radius: 6px;"></textarea>
+                        <div style="text-align: right;">
+                            <button class="btn btn-primary btn-sm" onclick="app.addImportant()">Add to List</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="file-grid" id="important-list"></div>
+            </div>
+
+            <!-- 5. CALC -->
+            <div id="calc" class="view-section">
+                <div class="calc-wrapper">
+                    <div class="calc-container">
+                        <div class="calc-screen" id="calc-display">0</div>
+                        <div class="calc-grid">
+                            <button class="calc-btn op" style="color:#ef4444" onclick="app.calc('C')">AC</button>
+                            <button class="calc-btn op" onclick="app.calc('DEL')">⌫</button>
+                            <button class="calc-btn op" onclick="app.calc('/')">÷</button>
+                            <button class="calc-btn op" onclick="app.calc('*')">×</button>
+                            <button class="calc-btn" onclick="app.calc('7')">7</button>
+                            <button class="calc-btn" onclick="app.calc('8')">8</button>
+                            <button class="calc-btn" onclick="app.calc('9')">9</button>
+                            <button class="calc-btn op" onclick="app.calc('-')">-</button>
+                            <button class="calc-btn" onclick="app.calc('4')">4</button>
+                            <button class="calc-btn" onclick="app.calc('5')">5</button>
+                            <button class="calc-btn" onclick="app.calc('6')">6</button>
+                            <button class="calc-btn op" onclick="app.calc('+')">+</button>
+                            <button class="calc-btn" onclick="app.calc('1')">1</button>
+                            <button class="calc-btn" onclick="app.calc('2')">2</button>
+                            <button class="calc-btn" onclick="app.calc('3')">3</button>
+                            <button class="calc-btn eq" onclick="app.calc('=')">=</button>
+                            <button class="calc-btn" onclick="app.calc('0')">0</button>
+                            <button class="calc-btn" onclick="app.calc('.')">.</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast"><i class='bx bx-check-circle'></i> <span id="toast-msg">Saved</span></div>
+
+    <script>
+        const App = class {
+            constructor() {
+                this.user = null;
+                this.projects = {};
+                this.currentId = null;
+                this.calcExp = '';
+                this.db = null; // Firebase Database Reference
+            }
+
+            // --- Auth ---
+            login() {
+                const u = document.getElementById('username').value.trim();
+                if(!u) return this.showToast("Username required", "error");
+                this.user = u.replace(/\./g, ''); // Firebase keys can't have dots
+                document.getElementById('login-screen').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('login-screen').style.display = 'none';
+                    document.getElementById('app-container').style.opacity = '1';
+                }, 500);
+                
+                this.initFirebaseFromStorage();
+                this.loadAllProjects();
+                
+                if(Object.keys(this.projects).length === 0) this.createProject();
+                else this.renderDashboard();
+            }
+
+            logout() { location.reload(); }
+
+            // --- Firebase / Cloud Logic ---
+            initFirebaseFromStorage() {
+                const savedConfig = localStorage.getItem('nexus_firebase_config');
+                if(savedConfig) {
+                    try {
+                        const config = JSON.parse(savedConfig);
+                        if(!firebase.apps.length) {
+                            firebase.initializeApp(config);
+                        }
+                        this.db = firebase.database();
+                        const indicator = document.getElementById('cloud-indicator');
+                        indicator.style.display = 'inline-flex';
+                        indicator.classList.add('connected');
+                    } catch(e) {
+                        console.error("Firebase Init Error", e);
+                        this.showToast("Invalid Cloud Config", "error");
+                    }
+                }
+            }
+
+            saveCloudConfig() {
+                const input = document.getElementById('firebase-config-input').value.trim();
+                try {
+                    let jsonStr = input;
+                    if(input.includes("const firebaseConfig")) {
+                        jsonStr = input.match(/{[\s\S]*}/)[0];
+                    }
+                    const config = JSON.parse(jsonStr);
+                    localStorage.setItem('nexus_firebase_config', JSON.stringify(config));
+                    this.initFirebaseFromStorage();
+                    this.toggleModal('cloud-modal');
+                    this.showToast("Cloud Connected!", "cloud");
+                    this.syncToCloud();
+                } catch(e) {
+                    this.showToast("Invalid JSON Config", "error");
+                }
+            }
+
+            clearCloudConfig() {
+                if(confirm("Disconnect cloud sync?")) {
+                    localStorage.removeItem('nexus_firebase_config');
+                    location.reload();
+                }
+            }
+
+            syncToCloud() {
+                if(!this.db || !this.user) return;
+                this.db.ref('users/' + this.user).set(this.projects)
+                    .then(() => {})
+                    .catch((err) => { console.error(err); });
+            }
+
+            // --- Project Management ---
+            loadAllProjects() {
+                if(this.db && this.user) {
+                    this.db.ref('users/' + this.user).once('value').then((snapshot) => {
+                        const data = snapshot.val();
+                        if(data) {
+                            this.projects = data;
+                            localStorage.setItem(`nexus_projects_${this.user}`, JSON.stringify(this.projects));
+                            this.showToast("Synced from Cloud", "cloud");
+                        } else {
+                            this.loadLocal();
+                        }
+                        this.renderSidebarList();
+                        this.renderDashboard();
+                    }).catch(err => {
+                        console.log(err);
+                        this.loadLocal();
+                        this.renderSidebarList();
+                        this.renderDashboard();
+                    });
+                } else {
+                    this.loadLocal();
+                    this.renderSidebarList();
+                    this.renderDashboard();
+                }
+            }
+
+            loadLocal() {
+                const stored = localStorage.getItem(`nexus_projects_${this.user}`);
+                this.projects = stored ? JSON.parse(stored) : {};
+            }
+
+            saveAllToStorage() {
+                localStorage.setItem(`nexus_projects_${this.user}`, JSON.stringify(this.projects));
+                this.renderDashboard();
+                this.syncToCloud();
+            }
+
+            createProject() {
+                const id = Date.now().toString();
+                const name = "New Project " + new Date().toLocaleDateString();
+                this.projects[id] = {
+                    id: id,
+                    name: name,
+                    date: Date.now(),
+                    data: {
+                        sheet: {}, 
+                        notes: "<h1>"+name+"</h1><p>Start typing your notes here...</p>", 
+                        important: []
+                    }
+                };
+                this.saveAllToStorage();
+                this.loadProject(id);
+            }
+
+            loadProject(id) {
+                this.currentId = id;
+                const proj = this.projects[id];
+                
+                document.getElementById('editor').innerHTML = proj.data.notes;
+                this.renderSheet(proj.data.sheet);
+                this.renderImportant(proj.data.important);
+                this.renderSidebarList();
+                
+                if(document.getElementById('dashboard').classList.contains('active')) {
+                    this.renderDashboard();
+                } else {
+                    document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                    document.querySelectorAll('.nav-item')[1].classList.add('active'); 
+                    document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+                    document.getElementById('sheet').classList.add('active');
+                    document.getElementById('page-title').textContent = proj.name;
+                }
+            }
+
+            deleteProject(id, e) {
+                if(e) e.stopPropagation();
+                if(confirm('Delete this project permanently?')) {
+                    delete this.projects[id];
+                    this.saveAllToStorage();
+                    this.renderDashboard();
+                    if(this.currentId === id) {
+                        document.getElementById('main-sheet').innerHTML = '';
+                        document.getElementById('editor').innerHTML = '';
+                        document.getElementById('important-list').innerHTML = '';
+                        this.currentId = null;
+                        document.getElementById('page-title').textContent = "Dashboard";
+                        document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+                        document.getElementById('dashboard').classList.add('active');
+                    }
+                }
+            }
+
+            saveProject() {
+                if(!this.currentId) return;
+                this.projects[this.currentId].data.notes = document.getElementById('editor').innerHTML;
+                this.projects[this.currentId].date = Date.now();
+                this.saveAllToStorage();
+                if(this.db) this.showToast("Saved to Cloud", "success");
+                else this.showToast("Saved Locally", "success");
+            }
+
+            // --- UI Helpers ---
+            toggleModal(id) {
+                const m = document.getElementById(id);
+                if(m.classList.contains('open')) {
+                    m.classList.remove('open');
+                    setTimeout(()=> m.style.display = 'none', 300);
+                }
+                else {
+                    m.style.display = 'flex';
+                    setTimeout(()=> m.classList.add('open'), 10);
+                }
+            }
+
+            downloadFile(filename, content, type) {
+                const blob = new Blob([content], { type: type });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                this.toggleModal('export-modal');
+            }
+
+            exportJSON() {
+                if(!this.currentId) return this.showToast("No project selected", "error");
+                const proj = this.projects[this.currentId];
+                const jsonStr = JSON.stringify(proj, null, 2);
+                this.downloadFile(`${proj.name}_backup.json`, jsonStr, "application/json");
+            }
+
+            exportCSV() {
+                if(!this.currentId) return this.showToast("No project selected", "error");
+                const proj = this.projects[this.currentId];
+                const sheetData = proj.data.sheet;
+                
+                let csvContent = "data:text/csv;charset=utf-8,";
+                for(let r=1; r<=50; r++) {
+                    let rowData = [];
+                    for(let c=0; c<26; c++) {
+                        const colChar = String.fromCharCode(65 + c);
+                        const cellId = `${colChar}${r}`;
+                        let val = sheetData[cellId] || "";
+                        val = val.replace(/"/g, '""'); 
+                        if (val.search(/("|,|\n)/g) >= 0) val = `"${val}"`;
+                        rowData.push(val);
+                    }
+                    csvContent += rowData.join(",") + "\r\n";
+                }
+                this.downloadFile(`${proj.name}_sheet.csv`, csvContent, "text/csv");
+            }
+
+            exportNotes() {
+                if(!this.currentId) return this.showToast("No project selected", "error");
+                const proj = this.projects[this.currentId];
+                const tmp = document.createElement("DIV");
+                tmp.innerHTML = proj.data.notes;
+                const textContent = tmp.textContent || tmp.innerText || "";
+                this.downloadFile(`${proj.name}_notes.txt`, textContent, "text/plain");
+            }
+
+            importProject(input) {
+                const file = input.files[0];
+                if(!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const json = JSON.parse(e.target.result);
+                        if(json.id && json.data) {
+                            const newId = Date.now().toString();
+                            this.projects[newId] = json;
+                            this.projects[newId].id = newId; 
+                            this.saveAllToStorage();
+                            this.renderSidebarList();
+                            this.renderDashboard();
+                            this.showToast("Project Imported!", "success");
+                        } else { this.showToast("Invalid JSON structure", "error"); }
+                    } catch(err) { this.showToast("Error parsing file", "error"); }
+                };
+                reader.readAsText(file);
+                input.value = '';
+            }
+
+            renderDashboard() {
+                const grid = document.getElementById('project-grid');
+                grid.innerHTML = '';
+                const ids = Object.keys(this.projects).sort((a,b) => this.projects[b].date - this.projects[a].date);
+                
+                ids.forEach(id => {
+                    const p = this.projects[id];
+                    const el = document.createElement('div');
+                    el.className = 'dash-card';
+                    if(id === this.currentId) el.style.borderColor = 'var(--primary)';
+                    el.onclick = () => this.loadProject(id);
+                    el.innerHTML = `
+                        <div class="dash-title">${p.name}</div>
+                        <div class="dash-date"><i class='bx bx-calendar-alt'></i> ${new Date(p.date).toLocaleDateString()}</div>
+                        <div class="dash-stats">
+                            ${Object.keys(p.data.sheet).length} cells · ${p.data.important.length} items
+                        </div>
+                        <div class="dash-actions">
+                            <button class="btn-icon" onclick="app.deleteProject('${id}', event)" style="color:var(--danger)"><i class='bx bx-trash'></i></button>
+                        </div>
+                    `;
+                    grid.appendChild(el);
+                });
+            }
+
+            renderSidebarList() {
+                const list = document.getElementById('sidebar-projects');
+                list.innerHTML = '';
+                const ids = Object.keys(this.projects).sort((a,b) => this.projects[b].date - this.projects[a].date);
+                ids.slice(0, 5).forEach(id => {
+                    const p = this.projects[id];
+                    const div = document.createElement('div');
+                    div.className = `project-link ${id === this.currentId ? 'active' : ''}`;
+                    div.innerHTML = `<i class='bx bxs-file-blank'></i> ${p.name}`;
+                    div.title = p.name;
+                    div.onclick = () => this.loadProject(id);
+                    list.appendChild(div);
+                });
+                if(ids.length > 5) {
+                    const more = document.createElement('div');
+                    more.style.fontSize = '0.75rem'; more.style.padding = '8px 12px'; more.style.color = 'var(--text-muted)';
+                    more.textContent = `+ ${ids.length - 5} more projects`;
+                    list.appendChild(more);
+                }
+            }
+
+            nav(viewId, el) {
+                document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+                if(el) el.classList.add('active');
+                else {
+                    const map = {'dashboard':0, 'sheet':1, 'notes':2, 'important':3, 'calc':4};
+                    document.querySelectorAll('.nav-item')[map[viewId]].classList.add('active');
+                }
+
+                document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+                document.getElementById(viewId).classList.add('active');
+                
+                const titles = {'dashboard':'Projects', 'sheet':'Spreadsheet', 'notes':'Notes', 'important':'Important', 'calc':'Calculator'};
+                document.getElementById('page-title').textContent = this.currentId ? this.projects[this.currentId].name : titles[viewId];
+                
+                if(window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
+            }
+
+            updateData(type, id, val) {
+                if(!this.currentId) return;
+                const data = this.projects[this.currentId].data;
+                if(type === 'sheet') data.sheet[id] = val;
+            }
+
+            renderSheet(sheetData) {
+                const table = document.getElementById('main-sheet');
+                table.innerHTML = '';
+                const thead = document.createElement('tr');
+                thead.innerHTML = `<td class="th-corner"></td>`;
+                for(let i=0; i<26; i++) thead.innerHTML += `<td class="th-col">${String.fromCharCode(65+i)}</td>`;
+                table.appendChild(thead);
+                
+                for(let r=1; r<=50; r++) {
+                    const tr = document.createElement('tr');
+                    const th = document.createElement('td');
+                    th.className = 'th-row'; th.textContent = r;
+                    tr.appendChild(th);
+                    
+                    for(let c=0; c<26; c++) {
+                        const char = String.fromCharCode(65+c);
+                        const cellId = `${char}${r}`;
+                        const td = document.createElement('td');
+                        td.className = 'cell';
+                        td.contentEditable = true;
+                        td.textContent = sheetData[cellId] || "";
+                        td.oninput = (e) => this.updateData('sheet', cellId, e.target.textContent);
+                        tr.appendChild(td);
+                    }
+                    table.appendChild(tr);
+                }
+            }
+
+            renderImportant(list) {
+                const container = document.getElementById('important-list');
+                container.innerHTML = '';
+                list.forEach((item, idx) => {
+                    const el = document.createElement('div');
+                    el.className = 'file-card';
+                    el.innerHTML = `
+                        <h3 style="font-size:1rem; margin-bottom: 4px;">${item.title}</h3>
+                        <p>${item.content}</p>
+                        <button class="btn btn-danger btn-sm" style="padding:4px 10px; margin-top:10px;" onclick="app.delImportant(${idx})">Delete</button>
+                    `;
+                    container.appendChild(el);
+                });
+            }
+
+            addImportant() {
+                const t = document.getElementById('imp-title').value;
+                const c = document.getElementById('imp-content').value;
+                if(!t || !c) return;
+                this.projects[this.currentId].data.important.push({title: t, content: c});
+                document.getElementById('imp-title').value = '';
+                document.getElementById('imp-content').value = '';
+                this.renderImportant(this.projects[this.currentId].data.important);
+                this.saveAllToStorage();
+            }
+
+            delImportant(idx) {
+                this.projects[this.currentId].data.important.splice(idx, 1);
+                this.renderImportant(this.projects[this.currentId].data.important);
+                this.saveAllToStorage();
+            }
+
+            calc(val) {
+                const screen = document.getElementById('calc-display');
+                if(val === 'C') { this.calcExp = ''; screen.textContent = '0'; }
+                else if(val === 'DEL') { this.calcExp = this.calcExp.slice(0,-1); screen.textContent = this.calcExp || '0'; }
+                else if(val === '=') {
+                    try { screen.textContent = eval(this.calcExp); this.calcExp = screen.textContent; }
+                    catch { screen.textContent = 'Error'; this.calcExp = ''; }
+                } else {
+                    this.calcExp += val; screen.textContent = this.calcExp;
+                }
+            }
+
+            showToast(msg, type = "success") {
+                const t = document.getElementById('toast');
+                const tMsg = document.getElementById('toast-msg');
+                const icon = t.querySelector('i');
+                
+                t.className = ''; 
+                t.classList.add(type);
+                
+                if(type === 'success') icon.className = 'bx bx-check-circle';
+                if(type === 'error') icon.className = 'bx bx-error-circle';
+                if(type === 'cloud') icon.className = 'bx bx-cloud-check';
+
+                tMsg.textContent = msg;
+                t.classList.add('show');
+                setTimeout(() => t.classList.remove('show'), 3000);
+            }
+        };
+
+        const app = new App();
+    </script>
+</body>
+</html>
